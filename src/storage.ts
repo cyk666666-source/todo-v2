@@ -11,6 +11,9 @@ import type { Todo } from './todo';
 /** localStorage 的键名（与 V3.0 保持一致，升级后旧数据仍可用） */
 const KEY = 'todos';
 
+/** 搜索关键字单独存一个键：搜索状态不混进 todos，刷新后还能恢复 */
+const KEYWORD_KEY = 'todo-keyword';
+
 /**
  * 读取并校验任务列表：坏数据逐条丢弃，整体解析失败则重置为空列表。
  */
@@ -39,4 +42,21 @@ export function loadTodos(): Todo[] {
 /** 把当前 State 写回 localStorage（由 TodoApp 的 Effect 调用） */
 export function saveTodos(todos: Todo[]): void {
   localStorage.setItem(KEY, JSON.stringify(todos));
+}
+
+/** 读取搜索关键字：坏值 / 纯空格统一回落为空串，不让搜索框带着脏数据启动 */
+export function loadKeyword(): string {
+  const raw = localStorage.getItem(KEYWORD_KEY);
+  if (raw === null) return '';
+  return raw.trim();
+}
+
+/** 保存搜索关键字：纯空格视为清空，直接删键，避免存一堆无意义的空白 */
+export function saveKeyword(keyword: string): void {
+  const trimmed = keyword.trim();
+  if (trimmed === '') {
+    localStorage.removeItem(KEYWORD_KEY);
+    return;
+  }
+  localStorage.setItem(KEYWORD_KEY, trimmed);
 }

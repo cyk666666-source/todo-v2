@@ -13,7 +13,9 @@
 import { useEffect, useState } from 'react';
 import { addTodo, removeTodo, toggleTodo, updateTodo } from '../todo';
 import type { Todo } from '../todo';
-import { loadTodos, saveTodos } from '../storage';
+import { countTodos, filterTodosByKeyword } from '../query';
+import { moveTodo } from '../sort';
+import { loadKeyword, loadTodos, saveKeyword, saveTodos } from '../storage';
 import TodoForm from './TodoForm';
 import TodoList from './TodoList';
 
@@ -50,11 +52,18 @@ function copyTodos(todos: Todo[]): Todo[] {
 export default function TodoApp() {
   const [todos, setTodos] = useState<Todo[]>(loadTodos);
   const [filter, setFilter] = useState<Filter>('all');
+  // 搜索关键字是独立 state：只影响「显示哪几条」，从不写进 todos
+  const [keyword, setKeyword] = useState<string>(loadKeyword);
 
   // 数据持久化：todos 变了就写回 localStorage（清理函数不需要，无外部订阅）
   useEffect(() => {
     saveTodos(todos);
   }, [todos]);
+
+  // 搜索条件持久化：刷新后搜索框仍保留上次的关键字
+  useEffect(() => {
+    saveKeyword(keyword);
+  }, [keyword]);
 
   // 调试接口：每次渲染后同步最新的 todos，控制台可随时打印
   useEffect(() => {
@@ -103,12 +112,31 @@ export default function TodoApp() {
     });
   }
 
-  const shown = filterTodos(todos, filter);
+  /** 拖拽排序：moveTodo 返回新数组，直接交给 React；顺序由 todos 的 Effect 自动持久化 */
+  function handleMove(dragId: number, dropId: number): void {
+    setTodos((prev) => moveTodo(prev, dragId, dropId));
+  }
+
+  const visible = filterTodos(todos, filter);
+  const shown = filterTodosByKeyword(visible, keyword);
+  const stats = countTodos(todos, shown);
 
   return (
     <div>
       <h1>Todo 列表 · V4.0 React 版</h1>
       <TodoForm onAdd={handleAdd} />
+      <div className="search-bar">
+        <input
+          id="search-input"
+          type="search"
+          placeholder="搜索任务关键字"
+          value={keyword}
+          onChange={(e) => setKeyword(e.target.value)}
+        />
+        <span id="todo-stats">
+          当前视图 {stats.matched} 条 / 总计 {stats.total} 条
+        </span>
+      </div>
       <div className="filters">
         {FILTERS.map((f) => (
           <button
@@ -120,7 +148,13 @@ export default function TodoApp() {
           </button>
         ))}
       </div>
-      <TodoList todos={shown} onToggle={handleToggle} onEdit={handleEdit} onRemove={handleRemove} />
+      <TodoList
+        todos={shown}
+        onToggle={handleToggle}
+        onEdit={handleEdit}
+        onRemove={handleRemove}
+        onMove={handleMove}
+      />
     </div>
   );
 }

@@ -57,6 +57,30 @@ h1 {
   cursor: pointer;
 }
 
+/* ========== 搜索区 ========== */
+.search-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+#search-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #dcdfe6;
+  border-radius: 0.25rem;
+  font-size: 0.9375rem;
+}
+
+#todo-stats {
+  flex: 0 0 auto;
+  color: #7f8c8d;
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+
 /* ========== 筛选按钮 ========== */
 .filters {
   display: flex;
@@ -98,6 +122,19 @@ h1 {
   border-radius: 0.25rem;
   font-size: 0.9375rem;
   cursor: pointer;
+}
+
+/* 可拖拽项：抓取手势 + 拖动中的半透明反馈 */
+#todo-list li[draggable='true'] {
+  cursor: grab;
+}
+
+#todo-list li[draggable='true']:active {
+  cursor: grabbing;
+}
+
+#todo-list li.dragging {
+  opacity: 0.45;
 }
 
 /* 已完成的项：加删除线并变灰 */
