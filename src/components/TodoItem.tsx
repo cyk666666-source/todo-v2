@@ -10,6 +10,7 @@
 
 import type { MouseEvent } from 'react';
 import type { Todo } from '../todo';
+import { useTheme } from '../ThemeContext';
 
 export interface TodoItemProps {
   todo: Todo;
@@ -20,6 +21,9 @@ export interface TodoItemProps {
 }
 
 export default function TodoItem({ todo, dragging, onToggle, onEdit, onRemove }: TodoItemProps) {
+  // 第二个 Context 消费者：深层组件直接取主题，不用 TodoList 转发
+  const { theme } = useTheme();
+
   /** 点击按钮时不冒泡到 li，避免「点 × 的同时又切换了完成状态」 */
   function stop(e: MouseEvent<HTMLButtonElement>, action: (id: number) => void): void {
     e.stopPropagation();
@@ -36,6 +40,7 @@ export default function TodoItem({ todo, dragging, onToggle, onEdit, onRemove }:
   return (
     <li
       className={className === '' ? undefined : className}
+      data-theme={theme}
       draggable
       data-id={todo.id}
       onClick={() => onToggle(todo.id)}

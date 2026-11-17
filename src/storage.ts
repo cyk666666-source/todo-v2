@@ -14,6 +14,12 @@ const KEY = 'todos';
 /** 搜索关键字单独存一个键：搜索状态不混进 todos，刷新后还能恢复 */
 const KEYWORD_KEY = 'todo-keyword';
 
+/** 主题键：与 todos / 搜索词分开存，互不影响 */
+const THEME_KEY = 'theme';
+
+/** 主题只有两种合法值 */
+export type Theme = 'light' | 'dark';
+
 /**
  * 读取并校验任务列表：坏数据逐条丢弃，整体解析失败则重置为空列表。
  */
@@ -59,4 +65,14 @@ export function saveKeyword(keyword: string): void {
     return;
   }
   localStorage.setItem(KEYWORD_KEY, trimmed);
+}
+
+/** 读取主题：只认 'dark'，其余（没存过 / 脏值 / null）一律回落到浅色 */
+export function loadTheme(): Theme {
+  return localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'light';
+}
+
+/** 保存主题（由 ThemeContext 的 Effect 调用） */
+export function saveTheme(theme: Theme): void {
+  localStorage.setItem(THEME_KEY, theme);
 }

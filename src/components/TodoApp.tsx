@@ -18,6 +18,7 @@ import { moveTodo } from '../sort';
 import { loadKeyword, loadTodos, saveKeyword, saveTodos } from '../storage';
 import TodoForm from './TodoForm';
 import TodoList from './TodoList';
+import ThemeToggle from './ThemeToggle';
 
 /** 三个合法视图：字面量联合类型，拼错在编译期就报错 */
 export type Filter = 'all' | 'active' | 'done';
@@ -123,7 +124,10 @@ export default function TodoApp() {
 
   return (
     <div>
-      <h1>Todo 列表 · V4.0 React 版</h1>
+      <div className="app-header">
+        <h1>Todo 列表 · V4.0 React 版</h1>
+        <ThemeToggle />
+      </div>
       <TodoForm onAdd={handleAdd} />
       <div className="search-bar">
         <input

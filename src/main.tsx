@@ -8,9 +8,14 @@
 import { createRoot } from 'react-dom/client';
 import './style.css';
 import TodoApp from './components/TodoApp';
+import { ThemeProvider } from './ThemeContext';
 
 const root = document.getElementById('root');
 if (root === null) {
   throw new Error('挂载失败：index.html 中缺少 #root 容器');
 }
-createRoot(root).render(<TodoApp />);
+createRoot(root).render(
+  <ThemeProvider>
+    <TodoApp />
+  </ThemeProvider>,
+);
