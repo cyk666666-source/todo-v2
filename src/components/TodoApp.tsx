@@ -1,21 +1,23 @@
 /**
- * TodoApp.tsx —— 容器组件：唯一持有 todos 的地方
+ * TodoApp.tsx —— 任务管理页的 UI 组合层
  *
- * 职责边界：
- *   1. 存数据：useState 管理 todos 与 filter；
- *   2. 算界面：把 todos 按 filter 过滤后交给 TodoList；
- *   3. 收通知：子组件通过回调（onAdd / onToggle / onEdit / onRemove）向上通知。
+ * W14 改动：todos 与增删改回调不再由本组件自己 useState，而是由 TodoPage 调用
+ * useTodos 之后通过 Props 传进来（UseTodosResult）。本组件只保留「页面级」状态：
+ * 筛选条件 filter 与搜索关键字 keyword —— 它们是本页独有的，不属于 Todo 业务逻辑。
+ *
+ * 性能相关：
+ *   1. 过滤 + 搜索 + 统计的结果用 useMemo 缓存，依赖只有 todos / filter / keyword；
+ *   2. 传给 TodoList 的回调来自 Hook 内的 useCallback，引用稳定，TodoItem 的 memo 才生效。
  *
  * 关键约束：所有更新都走不可变更新——先复制出新数组/新对象，再交给 setTodos，
  * 绝不在原 State 上 push / splice / 改字段，否则 React 比对引用不变会跳过渲染。
  */
 
-import { useEffect, useState } from 'react';
-import { addTodo, removeTodo, toggleTodo, updateTodo } from '../todo';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Todo } from '../todo';
+import type { UseTodosResult } from '../hooks/useTodos';
 import { countTodos, filterTodosByKeyword } from '../query';
-import { moveTodo } from '../sort';
-import { loadKeyword, loadTodos, saveKeyword, saveTodos } from '../storage';
+import { loadKeyword, saveKeyword, saveTodos } from '../storage';
 import TodoForm from './TodoForm';
 import TodoList from './TodoList';
 import ThemeToggle from './ThemeToggle';
@@ -45,18 +47,19 @@ function filterTodos(todos: Todo[], filter: Filter): Todo[] {
   return todos;
 }
 
-/** 复制出新数组 + 新对象，保证交给 React 的是新引用 */
-function copyTodos(todos: Todo[]): Todo[] {
-  return todos.map((t) => ({ ...t }));
-}
-
-export default function TodoApp() {
-  const [todos, setTodos] = useState<Todo[]>(loadTodos);
+export default function TodoApp({
+  todos,
+  addTodo,
+  toggleTodo,
+  removeTodo,
+  editTodo,
+  moveTodo,
+}: UseTodosResult) {
   const [filter, setFilter] = useState<Filter>('all');
   // 搜索关键字是独立 state：只影响「显示哪几条」，从不写进 todos
   const [keyword, setKeyword] = useState<string>(loadKeyword);
 
-  // 数据持久化：todos 变了就写回 localStorage（清理函数不需要，无外部订阅）
+  // 数据持久化：todos 变了就写回 localStorage（Hook 本身不负责持久化）
   useEffect(() => {
     saveTodos(todos);
   }, [todos]);
@@ -69,58 +72,37 @@ export default function TodoApp() {
   // 调试接口：每次渲染后同步最新的 todos，控制台可随时打印
   useEffect(() => {
     window.TodoApp = {
-      getTodos: () => copyTodos(todos),
+      getTodos: () => todos.map((t) => ({ ...t })),
     };
   }, [todos]);
 
-  /** 添加：复用数据层的 addTodo 校验规则，但作用在副本上，再整体替换 State */
-  function handleAdd(text: string): void {
-    setTodos((prev) => {
-      const next = copyTodos(prev);
-      addTodo(next, text);
-      return next;
-    });
-  }
+  /** 修改：取消（null）不改；空串 / 纯空格的拦截仍由数据层负责 */
+  // 需要读取「当前最新」的 todos，但又不能让这个回调随 todos 变化：
+  // 直接把 todos 写进 useCallback 依赖，会让 onEdit 每次更新都换引用，
+  // TodoItem 的 memo 就全废了（实测：切换一条完成，三条全部重渲染）。
+  // 用 ref 保存最新列表，回调依赖只剩稳定的 editTodo，引用才真正固定。
+  const todosRef = useRef(todos);
+  useEffect(() => {
+    todosRef.current = todos;
+  }, [todos]);
 
-  /** 切换完成状态：map + 展开生成新对象，绝不就地改 completed */
-  function handleToggle(id: number): void {
-    setTodos((prev) => {
-      const next = copyTodos(prev);
-      toggleTodo(next, id);
-      return next;
-    });
-  }
+  const handleEdit = useCallback(
+    (id: number) => {
+      const target = todosRef.current.find((t) => t.id === id);
+      if (target === undefined) return;
+      const newText = window.prompt('修改任务', target.text);
+      if (newText === null) return;
+      editTodo(id, newText);
+    },
+    [editTodo],
+  );
 
-  /** 删除：filter 生成新数组 */
-  function handleRemove(id: number): void {
-    setTodos((prev) => {
-      const next = copyTodos(prev);
-      removeTodo(next, id);
-      return next;
-    });
-  }
-
-  /** 修改：取消（null）不改；空串 / 纯空格的拦截仍由 updateTodo 负责 */
-  function handleEdit(id: number): void {
-    const target = todos.find((t) => t.id === id);
-    if (target === undefined) return;
-    const newText = window.prompt('修改任务', target.text);
-    if (newText === null) return;
-    setTodos((prev) => {
-      const next = copyTodos(prev);
-      updateTodo(next, id, newText);
-      return next;
-    });
-  }
-
-  /** 拖拽排序：moveTodo 返回新数组，直接交给 React；顺序由 todos 的 Effect 自动持久化 */
-  function handleMove(dragId: number, dropId: number): void {
-    setTodos((prev) => moveTodo(prev, dragId, dropId));
-  }
-
-  const visible = filterTodos(todos, filter);
-  const shown = filterTodosByKeyword(visible, keyword);
-  const stats = countTodos(todos, shown);
+  // 视图过滤 → 关键字搜索：只有 todos / filter / keyword 变化才重新计算
+  const shown = useMemo(
+    () => filterTodosByKeyword(filterTodos(todos, filter), keyword),
+    [todos, filter, keyword],
+  );
+  const stats = useMemo(() => countTodos(todos, shown), [todos, shown]);
 
   return (
     <div>
@@ -128,7 +110,7 @@ export default function TodoApp() {
         <h1>Todo 列表 · V4.0 React 版</h1>
         <ThemeToggle />
       </div>
-      <TodoForm onAdd={handleAdd} />
+      <TodoForm onAdd={addTodo} />
       <div className="search-bar">
         <input
           id="search-input"
@@ -154,10 +136,10 @@ export default function TodoApp() {
       </div>
       <TodoList
         todos={shown}
-        onToggle={handleToggle}
+        onToggle={toggleTodo}
         onEdit={handleEdit}
-        onRemove={handleRemove}
-        onMove={handleMove}
+        onRemove={removeTodo}
+        onMove={moveTodo}
       />
     </div>
   );
