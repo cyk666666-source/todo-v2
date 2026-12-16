@@ -6,6 +6,8 @@
  *
  * 拖拽采用事件委托：监听器只挂在 ul 上，通过 closest('li') + dataset.id 识别目标，
  * 不在每个 li 上各绑一套 dragstart / dragover / drop。
+ *
+ * V5.0：pendingIds 由 useTodos 提供，命中的条目进入 pending（按钮禁用、忽略点击）。
  */
 
 import { useState } from 'react';
@@ -20,7 +22,10 @@ export interface TodoListProps {
   onEdit: (id: number) => void;
   onRemove: (id: number) => void;
   onMove: (dragId: number, dropId: number) => void;
+  pendingIds?: ReadonlySet<number>;
 }
+
+const EMPTY_PENDING: ReadonlySet<number> = new Set<number>();
 
 /** 从事件目标向上找 li，并安全解析 data-id；点空白处 / 非法 id 一律返回 null */
 function getItemId(target: EventTarget | null): number | null {
@@ -30,7 +35,14 @@ function getItemId(target: EventTarget | null): number | null {
   return parseId(item.dataset.id);
 }
 
-export default function TodoList({ todos, onToggle, onEdit, onRemove, onMove }: TodoListProps) {
+export default function TodoList({
+  todos,
+  onToggle,
+  onEdit,
+  onRemove,
+  onMove,
+  pendingIds = EMPTY_PENDING,
+}: TodoListProps) {
   const [draggingId, setDraggingId] = useState<number | null>(null);
 
   function handleDragStart(e: DragEvent<HTMLUListElement>): void {
@@ -77,6 +89,7 @@ export default function TodoList({ todos, onToggle, onEdit, onRemove, onMove }: 
           key={todo.id}
           todo={todo}
           dragging={todo.id === draggingId}
+          pending={pendingIds.has(todo.id)}
           onToggle={onToggle}
           onEdit={onEdit}
           onRemove={onRemove}

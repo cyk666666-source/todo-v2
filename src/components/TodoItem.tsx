@@ -8,8 +8,8 @@
  * 拖拽逻辑全部由 TodoList 统一处理，本组件不绑定任何 drag 监听器。
  *
  * W14 性能：用 React.memo 包一层，父组件因打字重渲染时，
- * 只要 todo / dragging / 三个回调的引用都没变，本次渲染就被跳过。
- * 注意 memo 是「组件层包装」，不是 Hook，也不在 Hook 链上。
+ * 只要 todo / dragging / pending / 三个回调的引用都没变，本次渲染就被跳过。
+ * V5.0：pending 表示该条 PUT/DELETE 正在提交，期间禁用按钮并忽略点击，防止重复提交。
  */
 
 import { memo } from 'react';
@@ -20,12 +20,13 @@ import { useTheme } from '../ThemeContext';
 export interface TodoItemProps {
   todo: Todo;
   dragging: boolean;
+  pending: boolean;
   onToggle: (id: number) => void;
   onEdit: (id: number) => void;
   onRemove: (id: number) => void;
 }
 
-function TodoItemView({ todo, dragging, onToggle, onEdit, onRemove }: TodoItemProps) {
+function TodoItemView({ todo, dragging, pending, onToggle, onEdit, onRemove }: TodoItemProps) {
   // W14 任务 2：观察用日志——每次组件函数执行都会打印一行，用来数重渲染次数
   console.log('[render] TodoItem', todo.id, todo.text);
 
@@ -35,12 +36,14 @@ function TodoItemView({ todo, dragging, onToggle, onEdit, onRemove }: TodoItemPr
   /** 点击按钮时不冒泡到 li，避免「点 × 的同时又切换了完成状态」 */
   function stop(e: MouseEvent<HTMLButtonElement>, action: (id: number) => void): void {
     e.stopPropagation();
+    if (pending) return;
     action(todo.id);
   }
 
   const className = [
     todo.completed ? 'done' : '',
     dragging ? 'dragging' : '',
+    pending ? 'pending' : '',
   ]
     .filter(Boolean)
     .join(' ');
@@ -49,15 +52,17 @@ function TodoItemView({ todo, dragging, onToggle, onEdit, onRemove }: TodoItemPr
     <li
       className={className === '' ? undefined : className}
       data-theme={theme}
-      draggable
+      draggable={!pending}
       data-id={todo.id}
-      onClick={() => onToggle(todo.id)}
+      onClick={() => {
+        if (!pending) onToggle(todo.id);
+      }}
     >
       <span className="text">{todo.text}</span>
-      <button className="edit-btn" onClick={(e) => stop(e, onEdit)}>
+      <button className="edit-btn" disabled={pending} onClick={(e) => stop(e, onEdit)}>
         改
       </button>
-      <button className="del-btn" onClick={(e) => stop(e, onRemove)}>
+      <button className="del-btn" disabled={pending} onClick={(e) => stop(e, onRemove)}>
         ×
       </button>
     </li>

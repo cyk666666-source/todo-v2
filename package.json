@@ -1,10 +1,12 @@
 {
   "name": "todo-v2",
   "private": true,
-  "version": "4.0.0",
+  "version": "5.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "mock": "node dev-api.mjs",
+    "start": "node server.mjs",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",

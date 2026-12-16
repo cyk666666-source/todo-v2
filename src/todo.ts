@@ -40,6 +40,17 @@ function isValidTodoText(trimmed: string): boolean {
 }
 
 /**
+ * 把原始输入规范化为可提交的文本：trim 后不合法（空 / 超长 / 含注入）统一返回 null。
+ * V5.0 的 API Hook 在发 POST/PUT 之前也用它做同一套校验，规则只在数据层维护一份。
+ */
+export function normalizeTodoText(text: string): string | null {
+  if (typeof text !== 'string') return null;
+  const trimmed = text.trim();
+  if (!isValidTodoText(trimmed)) return null;
+  return trimmed;
+}
+
+/**
  * 添加任务：向传入的数组追加一条新任务。
  * 契约：合法文本入库（存 trim 后的内容）；null / 空串 / 纯空格 / 超长 / 注入 → 拒绝，数组不变。
  * @param todos 任务数组（会被就地修改）
@@ -82,9 +93,8 @@ export function removeTodo(todos: Todo[], id: number): void {
  * @param text  新文本（原始输入）
  */
 export function updateTodo(todos: Todo[], id: number, text: string): void {
-  if (typeof text !== 'string') return;
-  const trimmed = text.trim();
-  if (!isValidTodoText(trimmed)) return;
+  const trimmed = normalizeTodoText(text);
+  if (trimmed === null) return;
   const target = todos.find(function (t) { return t.id === id; });
   if (target === undefined) return;
   target.text = trimmed;
